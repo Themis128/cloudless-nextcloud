@@ -152,16 +152,17 @@ STUN binding requests) and prints an honest pass/fail summary.
   root-owned → `www-data` warnings + per-request font rescans. `tmpfs` mounts
   on `nextcloud`, `nextcloud-cron`, `notify-push` fix it. If the warning
   reappears after a `workspace.yml` regeneration, re-apply.
-- `.well-known/caldav` 301s to `http://` (Apache `.htaccess` static redirect
-  ignores `overwriteprotocol`) — cosmetic, Cloudflare upgrades to HTTPS.
-- **System-dir tmpfs masks** (PR #271/#273, live on omv): six dirs under
-  `/omv-storage` (`omv-ai-cluster`, `k3s-data`, `workspace`,
-  `compose-files`, `tempo-data`, `lost+found`) are masked by empty tmpfs
-  overlays so DAV never lists/writes them and containerd symlink trees
-  stop logging `Following symlinks is not allowed`. `lost+found` uses a
-  long-syntax `type: tmpfs` volume with `mode: 0o755` — plain `tmpfs:`
-  entries inherit the underlying dir's `2770 root:root` and resurface a
-  scan `Permission denied`. Regeneration drops them; re-apply.
+- `.well-known/caldav`/`carddav` — the Apache `.htaccess` static redirect
+  builds an `http://` URL behind the tunnel; `apache-conf/zz-proxy.conf`
+  (mounted into all three Nextcloud containers) answers first with an
+  explicit `RedirectMatch 301` to `https://cloud.cloudless.gr/...`.
+- **System-dir tmpfs masks** (PR #271/#273, extended 2026-11-12, live on
+  omv): 19 dirs under `/omv-storage` are masked by empty tmpfs overlays so
+  DAV never lists/writes them and containerd symlink trees stop logging
+  `Following symlinks is not allowed`. ALL masks use long-syntax
+  `type: tmpfs` with `mode: 0o755` — plain `tmpfs:` entries inherit the
+  underlying dir's `2770 root:root`, which caused EACCES → PROPFIND 503
+  storms on 2026-11-12. Regeneration drops them; re-apply.
 - **Stale filecache purge**: when masking/hiding dirs that were already
   indexed, `occ files:scan` can fail to remove stale rows — the scanner's
   bulk delete hits PostgreSQL's 65535-parameter cap and rolls back
